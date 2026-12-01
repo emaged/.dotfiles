@@ -2,7 +2,7 @@
 #        C O D E X   C L I   &   I D E   C O N F I G
 # ──────────────────────────────────────────────────────────────
 model = "gpt-6-astra"
-model_reasoning_effort = "max"
+model_reasoning_effort = "high"
 personality = "pragmatic"
 
   ### Server Configurations
@@ -46,7 +46,7 @@ personality = "pragmatic"
   [mcp_servers.node_repl]
     args = []
     command = "/usr/lib/chatgpt/resources/cua_node/bin/node_repl"
-env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "BROWSER_USE_ACCESS_VERIFYING_IDENTITY"]
+env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "BROWSER_USE_ACCESS_VERIFYING_IDENTITY", "CODEX_APP_RUNTIME_CLI_PATH"]
     startup_timeout_sec = 120
 
     [mcp_servers.node_repl.env]
@@ -60,9 +60,10 @@ env_vars = ["BROWSER_USE_ACCESS_EXECUTOR_ID", "BROWSER_USE_ACCESS_PIPE_PATH", "B
       NODE_REPL_INSTRUCTIONS_USE_CASE_BROWSER = "Control the in-app browser in conjunction with the Browser Plugin."
       NODE_REPL_INSTRUCTIONS_USE_CASE_CHROME = "Control the Chrome browser in conjunction with the Chrome Plugin. Prefer this method of controlling Chrome over alternatives (such as Computer Use) unless the user explicitly mentions an alternative."
       BROWSER_USE_CODEX_APP_BUILD_FLAVOR = "prod"
-      BROWSER_USE_CODEX_APP_VERSION = "26.1103.60933"
-NODE_REPL_TRUSTED_SERVICES = '{"browser":"/usr/lib/chatgpt/resources/cua_node/lib/node_modules/@oai/browser-desktop/scripts/browser-service.mjs"}'
+      BROWSER_USE_CODEX_APP_VERSION = "26.1120.41243"
+NODE_REPL_TRUSTED_SERVICES = '{"browser":"/home/emiel/.codex/plugins/cache/openai-bundled/browser/26.1120.41243/scripts/browser-service.mjs"}'
       CODEX_CLI_PATH = "/usr/lib/chatgpt/resources/codex"
+NODE_REPL_LAZY_TRUSTED_WORKER = "0"
 
   [mcp_servers.cua_repl]
     command = "/usr/lib/chatgpt/ChatGPT"
@@ -180,6 +181,9 @@ trust_level = "trusted"
 trust_level = "trusted"
 
 [projects."/home/emiel/.config/Code/User/globalStorage/moocfi.test-my-code/workspaces/.tmc"]
+trust_level = "trusted"
+
+[projects."/home/emiel/Dropbox/projects/cyberBase"]
 trust_level = "trusted"
 
   [plugins."github@openai-curated"]

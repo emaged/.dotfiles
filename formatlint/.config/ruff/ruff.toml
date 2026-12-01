@@ -5,6 +5,7 @@ indent-width = 4
 target-version = "py313"
 
 [lint]
+unfixable = ["F401", "PIE790"]
 preview = true
 select = [
   "ALL", # include all the rules, including new ones
