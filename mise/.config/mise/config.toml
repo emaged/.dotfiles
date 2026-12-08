@@ -1,6 +1,7 @@
 [tools]
 go = "latest"
 herdr = "latest"
+node = "latest"
 npm = "latest"
 "npm:@mermaid-js/mermaid-cli" = "12.0.0"
 python = "latest"

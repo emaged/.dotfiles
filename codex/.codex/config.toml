@@ -197,6 +197,9 @@ trust_level = "trusted"
 [projects."/home/emiel/Dropbox/projects/cyberBase"]
 trust_level = "trusted"
 
+[projects."/home/emiel/Dropbox/projects/fullstack/fullstack-part6"]
+trust_level = "trusted"
+
 [plugins."github@openai-curated"]
 enabled = true
 
