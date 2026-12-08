@@ -166,9 +166,8 @@ bash omarchy/install.sh omarchy-plugins
 bash ubuntu/install.sh brightness_setup
 ```
 
-Omarchy plugins require an active desktop session. Legacy titlebar setup is
-skipped if `omarchy-hyprland-titlebars` is installed. Existing legacy plugins
-are left in place. The `hyprland` module remains available explicitly on
+Omarchy plugins require an active desktop session.
+The `hyprland` module remains available explicitly on
 Omarchy/Ubuntu for installations already using `hyprpm`.
 
 The auxiliary `ssh-setup.sh` scripts are also explicit actions. They use the

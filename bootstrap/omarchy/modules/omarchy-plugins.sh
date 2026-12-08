@@ -29,11 +29,5 @@ echo "==> Installing Omarchy plugins..."
 
 install_plugin omaplug https://github.com/fross100/omaplug.git
 install_plugin jankeesvw.notification-center https://github.com/jankeesvw/omarchy-notification-center.git
-if pacman -Q omarchy-hyprland-titlebars >/dev/null 2>&1; then
-  echo 'Omarchy supplies titlebars; skipping legacy hyprbars setup.'
-else
-  install_plugin marcho78.titlebars https://github.com/marcho78/omarchy-titlebars.git
-  "$PLUGINS_DIR/marcho78.titlebars/bin/titlebars" setup
-fi
 
 echo "Omarchy plugin setup complete."

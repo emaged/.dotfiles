@@ -6,14 +6,58 @@ hl.unbind("SUPER + K")
 hl.unbind("SUPER + L")
 hl.unbind("SUPER + ALT + K")
 hl.unbind("SUPER + ALT + L")
--- The title-bar plugin registers its Super+M binding after this file.
-hl.unbind("SUPER + M")
 hl.unbind("SUPER + SHIFT + W")
 
 -- Keep displaced defaults available alongside the custom shortcuts.
 o.bind("SUPER + CTRL + ALT + L", "Cycle workspace layout back", "omarchy-hyprland-workspace-layout-toggle back")
 o.bind("SUPER + SHIFT + ALT + W", "Omawrite", { launch = "omawrite" })
 o.bind("SUPER + CTRL + M", "Minimize window to the dock", "omarchy-hyprland-window-minimize")
+
+-- The title-bar button and the minimize shortcut both move windows here.
+local minimized_workspace = "special:minimized"
+local function restore_order(window)
+  for _, tag in ipairs(window.tags) do
+    local order = tag:match("^restore%-order%-(%d+)$")
+    if order then return tonumber(order) end
+  end
+  return 0
+end
+
+local function last_minimized()
+  local workspace = hl.get_workspace(minimized_workspace)
+  local latest, highest = nil, 0
+  if workspace then
+    for _, window in ipairs(workspace:get_windows()) do
+      local order = restore_order(window)
+      if not latest or order > highest then
+        latest, highest = window, order
+      end
+    end
+  end
+  return latest, highest
+end
+
+-- Store the sequence on the windows so their order survives a config reload.
+hl.on("window.move_to_workspace", function(window, destination)
+  if destination.name == minimized_workspace then
+    local _, highest = last_minimized()
+    hl.dispatch(hl.dsp.window.tag({ window = window, tag = "+restore-order-" .. (highest + 1) }))
+  else
+    local order = restore_order(window)
+    if order > 0 then
+      hl.dispatch(hl.dsp.window.tag({ window = window, tag = "-restore-order-" .. order }))
+    end
+  end
+end)
+
+o.bind("SUPER + ALT + M", "Restore last minimized window", function()
+  local destination = hl.get_active_workspace()
+  local window = last_minimized()
+  if not window or not destination then return end
+  hl.dispatch(hl.dsp.window.move({ workspace = destination.addressable_name, window = window }))
+  hl.dispatch(hl.dsp.focus({ window = window }))
+  hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = window }))
+end)
 
 o.rebind("SUPER + SHIFT + F", "File manager", { launch = "nautilus --new-window" })
 o.rebind("SUPER + ALT + SHIFT + F", "File manager (cwd)", {
