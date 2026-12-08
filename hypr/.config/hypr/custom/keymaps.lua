@@ -15,6 +15,11 @@ o.bind("SUPER + CTRL + ALT + L", "Cycle workspace layout back", "omarchy-hyprlan
 o.bind("SUPER + SHIFT + ALT + W", "Omawrite", { launch = "omawrite" })
 o.bind("SUPER + CTRL + M", "Minimize window to the dock", "omarchy-hyprland-window-minimize")
 
+o.rebind("SUPER + SHIFT + F", "File manager", { launch = "nautilus --new-window" })
+o.rebind("SUPER + ALT + SHIFT + F", "File manager (cwd)", {
+  launch = 'nautilus --new-window "$(omarchy-cmd-terminal-cwd)"'
+})
+
 o.bind("SUPER + SHIFT + V", "VS Code", "code")
 o.bind("SUPER + SHIFT + W", "Typora", { launch = "typora --enable-wayland-ime" })
 
