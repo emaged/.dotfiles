@@ -96,12 +96,14 @@ failures are reported at the end and produce a nonzero exit status. A failure
 does not prevent independent components from updating.
 
 - System-owned binaries use your normal OS update process. The script detects
-  pacman and dpkg ownership and does not invoke sudo or install dependencies.
+  pacman and dpkg ownership. The standalone Starship step below can request sudo.
 - mise runs from your home directory so the invoking project's configuration
   is not selected. It respects configured versions and keeps old runtimes:
   pipx environments and other tools may still reference their paths. A `latest`
   constraint can include major releases. A failed mise self-update is reported
   but does not prevent its installed version from updating tools.
+- On Omarchy, the home mise Node postinstall hook installs the ten bootstrap
+  npm packages into each new Node runtime, including direct mise upgrades.
 - Before mise updates, npm globals are recorded. If the global prefix changes,
   registry packages are installed at their previous versions in the new prefix.
   npm itself is supplied by the Node installation and is not migrated.
@@ -127,9 +129,14 @@ does not prevent independent components from updating.
   open a pager.
 - Cargo updates require the bootstrap's existing `cargo-update` installation.
   Compilation can take time. Rust toolchains are updated only if rustup exists.
-- Standalone Starship is refreshed through its official installer only when its
-  existing binary and directory are writable and it is in `~/.local/bin` or
-  `/usr/local/bin`. System packages and other installation methods are skipped.
+- Default runs include Starship only when its active binary is a standalone
+  executable in `~/.local/bin` or `/usr/local/bin`. An explicit
+  `update-dev starship` reports when the system package manager owns it.
+  Standalone updates use the official installer. If updating
+  `/usr/local/bin/starship` requires administrator
+  access, the script asks before downloading, stages the binary as your user,
+  and uses `sudo install` for the final copy. Declining or running without an
+  interactive terminal skips that update. System packages and other installation methods are skipped.
 - Neovim/Mason/Treesitter and tmux plugins, pinned themes, and project dependency
   updates remain manual in this first version.
 

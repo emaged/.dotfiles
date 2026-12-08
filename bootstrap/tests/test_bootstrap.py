@@ -107,7 +107,10 @@ class BootstrapTests(unittest.TestCase):
                 inventories[platform][category] = set(names)
         for category in ("npm", "pipx"):
             for platform in inventories:
-                self.assertEqual(inventories[platform][category], inventories["ubuntu"][category])
+                expected = inventories["ubuntu"][category]
+                if platform == "omarchy" and category == "npm":
+                    expected = expected - {"@github/copilot", "@openai/codex", "@mermaid-js/mermaid-cli"}
+                self.assertEqual(inventories[platform][category], expected)
         baseline = inventories["ubuntu"]["cargo"]
         self.assertEqual(inventories["omarchy"]["cargo"], baseline)
         self.assertEqual(inventories["wsl"]["cargo"], baseline - {"neovide"})
@@ -227,8 +230,13 @@ done
         self.assertEqual(completion.read_text(), "existing completion\n")
         self.assertEqual(list(self.scratch.iterdir()), [])
 
-    def test_omarchy_does_not_duplicate_mise_managed_npm_tools(self):
-        (self.home / "npm").mkdir()
+    def test_omarchy_routes_node_tools_to_their_owners(self):
+        node_bin = self.home / "mise-tool/bin"
+        node_bin.mkdir(parents=True)
+        for command in ("node", "npm"):
+            (node_bin / command).symlink_to(self.bin / command)
+        self.stub("node", "exit 0")
+        self.stub("omarchy", 'echo "omarchy $*" >> "$TEST_LOG"')
         self.stub("mise", '''printf 'mise %s\\n' "$*" >> "$TEST_LOG"
 case "$3" in
   ls) echo '[{"version":"1"}]' ;;
@@ -238,7 +246,7 @@ esac
 ''')
         self.stub("npm", '''printf 'npm %s\\n' "$*" >> "$TEST_LOG"
 case "$1" in
-  prefix) printf '%s\\n' "$HOME/npm" ;;
+  prefix) echo "$npm_config_prefix" ;;
   list) exit 1 ;;
   install) exit 0 ;;
   *) exit 89 ;;
@@ -246,9 +254,13 @@ esac
 ''')
         self.stub("codex", "echo 'generated completion'\n")
         self.assert_success(self.run_bash(ROOT / "omarchy/modules/npm.sh"))
-        self.assertIn("npm install -g -- prettier", self.commands())
+        install = next(line for line in self.commands().splitlines() if line.startswith("npm install "))
+        self.assertIn("prettier", install.split())
         for package in ("@openai/codex", "@github/copilot", "@mermaid-js/mermaid-cli"):
-            self.assertNotIn("npm install -g -- " + package, self.commands())
+            self.assertNotIn(package, install.split())
+        self.assertIn("omarchy install ai cli codex", self.commands())
+        self.assertIn("omarchy install ai cli copilot", self.commands())
+        self.assertIn("where npm:@mermaid-js/mermaid-cli", self.commands())
 
     @unittest.skipIf(os.geteuid() == 0, "Runner deliberately refuses root")
     def test_ubuntu_refuses_wsl_before_installing(self):

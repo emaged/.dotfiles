@@ -1,7 +1,4 @@
-# Packages for this platform only; keep intentional differences documented.
-@github/copilot
-@mermaid-js/mermaid-cli
-@openai/codex
+# Global npm packages installed into each Omarchy Node runtime.
 browser-sync
 eslint
 eslint-config-prettier

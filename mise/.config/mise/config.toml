@@ -1,7 +1,7 @@
 [tools]
 go = "latest"
 herdr = "latest"
-node = "latest"
+node = { version = "latest", postinstall = 'bash "$(dirname "$MISE_CONFIG_FILE")/node-packages.sh" "$MISE_TOOL_INSTALL_PATH"' }
 npm = "latest"
 "npm:@mermaid-js/mermaid-cli" = "12.0.0"
 python = "latest"

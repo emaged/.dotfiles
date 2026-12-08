@@ -75,7 +75,7 @@ versions differ between distributions; these installers align tool availability.
 | Tools | Omarchy | Ubuntu desktop | WSL | Windows |
 | --- | --- | --- | --- | --- |
 | Python CLI tools (8) | pipx | pipx | pipx | pipx with mise Python |
-| npm tools (13) | npm, reusing existing mise owners for Codex/Copilot/Mermaid | npm | npm | npm |
+| npm tools (13) | 10 npm globals, Omarchy CLI installer for Codex/Copilot, mise for Mermaid | npm | npm | npm |
 | OpenCode | mise | npm | npm | npm |
 | ast-grep, cargo-update, dust, selene, trashy | Cargo or an existing Arch package | Cargo | Cargo | Cargo |
 | Neovide | Cargo or existing Arch package | Cargo | Native Windows installation | Cargo |
@@ -114,7 +114,10 @@ The pipx set is `black`, `djlint`, `hererocks`, `ipython`, `poetry`, `pynvim`,
   runtimes are retained; absent selections use `latest`, except new Neovim
   selections use `nightly`. No interactive shell activation is needed during
   installation. Keep the dotfiles shell integration enabled for later sessions.
-- Existing Omarchy mise owners for Codex, Copilot and Mermaid are reused.
+- On Omarchy, the Node postinstall hook in the dotfiles mise configuration
+  installs missing globals from `omarchy/packages/npm.txt` into each new home
+  Node runtime. The npm bootstrap module also repairs the current runtime.
+  Omarchy handles Codex and Copilot. mise keeps the configured Mermaid version.
   Existing Arch-owned Cargo tools are not rebuilt. Old duplicate installations
   are not automatically removed.
 - npm requires a user-owned writable prefix on Linux and a prefix inside the

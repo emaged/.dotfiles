@@ -34,9 +34,6 @@ for arg in "$@"; do
     *) printf 'Unknown argument: %s\n' "$arg" >&2; usage >&2; exit 2 ;;
   esac
 done
-if [[ ${#components[@]} -eq 0 ]]; then
-  components=(zinit mise rustup cargo pipx uv npm starship)
-fi
 if [[ $EUID -eq 0 && $dry_run == false ]]; then
   printf 'Run this script as your normal user, without sudo.\n' >&2
   exit 2
@@ -289,41 +286,73 @@ update_npm() {
   run 'Global npm packages (home Node)' env "PATH=$directory:$PATH" "$directory/npm" update -g
 }
 
+standalone_starship_path() {
+  local binary=$1
+  [[ ! -L $binary && ( $binary == "$HOME/.local/bin/starship" || $binary == /usr/local/bin/starship ) ]]
+}
+
 update_starship() {
   require starship || return 0
   if system_owned starship; then
     skip 'Starship is managed by the system package manager'
     return 0
   fi
-  local binary directory installer status
+  local binary directory workdir install_dir answer status=0
+  local privileged=false
   binary=$(command -v starship)
   directory=$(dirname "$binary")
-  # Only refresh the standalone locations used by this bootstrap.
-  if [[ $directory != "$HOME/.local/bin" && $directory != /usr/local/bin ]] || [[ -L $binary ]]; then
+  if ! standalone_starship_path "$binary"; then
     skip 'Starship uses another installation method; update it through its owner'
     return 0
   fi
   if [[ ! -w $directory || ! -w $binary ]]; then
-    skip "Starship at $binary needs administrator permissions; update it separately"
-    return 0
+    if [[ $directory != /usr/local/bin ]]; then
+      skip "Starship at $binary is not writable"
+      return 0
+    fi
+    privileged=true
   fi
   require curl || return 0
+  if $privileged && ! $dry_run; then
+    if [[ ! -t 0 ]]; then
+      skip "Updating $binary needs confirmation in an interactive terminal"
+      return 0
+    fi
+    if ! IFS= read -r -p "Update $binary using sudo? [y/N] " answer ||
+       [[ ${answer,,} != y && ${answer,,} != yes ]]; then
+      skip 'Starship update declined'
+      return 0
+    fi
+    require sudo || return 0
+  fi
+
   if $dry_run; then
-    printf '  Would download https://starship.rs/install.sh to a temporary file.\n'
-    run 'Standalone Starship' sh '<downloaded installer>' --yes --bin-dir "$directory"
-    return 0
-  fi
-  installer=$(mktemp) || { fail 'Could not create Starship installer temporary file'; return 1; }
-  if run 'Download Starship installer' curl --fail --silent --show-error --location \
-    https://starship.rs/install.sh --output "$installer"; then
-    run 'Standalone Starship' sh "$installer" --yes --bin-dir "$directory"
-    status=$?
+    workdir='<temporary directory>'
   else
-    status=1
+    workdir=$(mktemp -d) || { fail 'Could not create Starship temporary directory'; return 1; }
   fi
-  rm -f -- "$installer"
+  install_dir=$directory
+  if $privileged; then
+    install_dir=$workdir
+  fi
+  run 'Download Starship installer' curl --fail --silent --show-error --location \
+    https://starship.rs/install.sh --output "$workdir/install.sh" &&
+    run 'Standalone Starship' sh "$workdir/install.sh" --yes --bin-dir "$install_dir" || status=$?
+  if $privileged && [[ $status -eq 0 ]]; then
+    run 'Install Starship binary' sudo install -m 0755 -- "$workdir/starship" "$binary" || status=$?
+  fi
+  if ! $dry_run; then
+    rm -rf -- "$workdir"
+  fi
   return "$status"
 }
+
+if [[ ${#components[@]} -eq 0 ]]; then
+  components=(zinit mise rustup cargo pipx uv npm)
+  if standalone_starship_path "$(command -v starship)"; then
+    components+=(starship)
+  fi
+fi
 
 # Fixed order makes runtime upgrades precede tool upgrades, regardless of CLI order.
 for component in zinit mise rustup cargo pipx uv npm starship; do
