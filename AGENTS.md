@@ -6,8 +6,9 @@
   `codex/.codex/` and `nvim/.config/`.
 - Live configuration files may be symlinks into this checkout. Resolve the
   target before proposing changes and preserve the existing link structure.
-- `bootstrap/omarchy/`, `bootstrap/ubuntu/`, and `bootstrap/windows/` contain
-  platform-specific installers. Keep changes scoped to the requested platform.
+- `bootstrap/omarchy/`, `bootstrap/ubuntu/`, `bootstrap/windows/`, and
+  `bootstrap/wsl/` contain platform-specific installers. Keep changes scoped
+  to the requested platform.
 - `bin/.local/scripts/` contains user scripts; consult its README when relevant.
 - `nvim/.config/nvim` is a Git submodule with its own `AGENTS.md`.
   Read that file before proposing Neovim changes.
