@@ -2,7 +2,7 @@
 #        C O D E X   C L I   &   I D E   C O N F I G
 # ──────────────────────────────────────────────────────────────
 model = "gpt-6.3-astra"
-model_reasoning_effort = "xhigh"
+model_reasoning_effort = "high"
 personality = "pragmatic"
 
 ### Server Configurations
@@ -198,6 +198,9 @@ trust_level = "trusted"
 trust_level = "trusted"
 
 [projects."/home/emiel/Dropbox/projects/fullstack/fullstack-part6"]
+trust_level = "trusted"
+
+[projects."/home/emiel/Dropbox/projects/fullstack/fs-extension"]
 trust_level = "trusted"
 
 [plugins."github@openai-curated"]
