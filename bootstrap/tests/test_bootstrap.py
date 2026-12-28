@@ -116,6 +116,83 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(inventories["wsl"]["cargo"], baseline - {"neovide"})
         self.assertEqual(inventories["windows"]["cargo"], baseline - {"tree-sitter-cli"})
 
+    def test_omarchy_installs_arch_rustup_and_sets_stable_once(self):
+        # Hide any host Rust binaries until the mock package install exposes them.
+        self.env["PATH"] = str(self.bin)
+        for name in ("bash", "dirname", "grep", "mv"):
+            (self.bin / name).symlink_to(Path("/usr/bin") / name)
+        self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
+case "$*" in
+  default)
+    if [[ ! -f $HOME/default ]]; then
+      echo 'error: no default toolchain is configured' >&2
+      exit 1
+    fi
+    echo 'stable (default)' ;;
+  'default stable') echo stable > "$HOME/default" ;;
+  'run stable cargo --version') test -f "$HOME/default" ;;
+esac
+''')
+        for name in ("cargo", "rustup"):
+            (self.bin / name).rename(self.bin / f"{name}.pending")
+        self.stub("omarchy", '''echo "omarchy $*" >> "$TEST_LOG"
+if [[ $* == 'pkg add rustup' ]]; then
+  for name in cargo rustup; do
+    mv "${0%/*}/$name.pending" "${0%/*}/$name"
+  done
+fi
+''')
+        for _ in range(2):
+            self.assert_success(self.run_bash(ROOT / "omarchy/modules/cargo_packages.sh"))
+        commands = self.commands().splitlines()
+        self.assertEqual(commands.count("omarchy pkg add rustup"), 1)
+        self.assertEqual(commands.count("rustup default stable"), 1)
+        self.assertEqual(commands.count("rustup run stable cargo install --list"), 2)
+        self.assertEqual(commands.count("rustup toolchain install stable --profile default"), 1)
+        self.assertNotIn("UNEXPECTED", self.commands())
+
+    def test_rustup_adds_stable_without_replacing_nightly(self):
+        self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
+case "$*" in
+  default) echo 'nightly (default)' ;;
+  'run stable cargo --version') exit 1 ;;
+esac
+''')
+        for platform in LINUX:
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                self.assert_success(self.helper(platform, "install_cargo_packages"))
+                self.assertIn("rustup toolchain install stable --profile default\n", self.commands())
+                self.assertNotIn("rustup default stable", self.commands())
+                self.assertIn("rustup run stable cargo install --list", self.commands())
+
+    def test_rustup_selects_existing_stable_only_when_default_missing(self):
+        self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
+if [[ $* == default ]]; then
+  echo 'error: no default toolchain is configured' >&2
+  exit 1
+fi
+''')
+        for platform in LINUX:
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                self.assert_success(self.helper(platform, "install_cargo_packages"))
+                self.assertIn("rustup default stable\n", self.commands())
+                self.assertNotIn("toolchain install", self.commands())
+
+    def test_rustup_configuration_error_stops_setup(self):
+        self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
+echo 'unreadable settings' >&2
+exit 1
+''')
+        for platform in LINUX:
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                result = self.helper(platform, "install_cargo_packages")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unreadable settings", result.stderr)
+                self.assertEqual(self.commands(), "rustup default\n")
+
     def test_pipx_matches_exact_names_and_surfaces_upgrade_failures(self):
         self.stub("pipx", '''printf '%s\\n' "$*" >> "$TEST_LOG"
 case "$*" in

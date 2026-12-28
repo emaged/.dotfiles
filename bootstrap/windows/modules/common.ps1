@@ -244,6 +244,32 @@ function Read-PackageList {
     return $packages
 }
 
+function Ensure-StableRust {
+    # Windows PowerShell 5.1 treats redirected native stderr as error records.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $defaultStatus = & rustup default 2>&1
+        $needsDefault = $LASTEXITCODE -ne 0
+        if ($needsDefault -and ($defaultStatus -join ' ') -notmatch 'no default toolchain') {
+            throw "Cannot determine the default Rust toolchain. $defaultStatus"
+        }
+        & rustup run stable cargo --version *> $null
+        $needsStable = $LASTEXITCODE -ne 0
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+
+    if ($needsStable) {
+        & rustup toolchain install stable --profile default
+        Assert-NativeCommandSucceeded -Description 'Installing stable Rust' -ExitCode $LASTEXITCODE
+    }
+    if ($needsDefault) {
+        & rustup default stable
+        Assert-NativeCommandSucceeded -Description 'Selecting stable Rust' -ExitCode $LASTEXITCODE
+    }
+}
+
 function Ensure-MiseTool {
     param([Parameter(Mandatory = $true)][string]$Tool, [string]$Version = 'latest')
     $inventory = & mise -C $HOME ls --current $Tool --json

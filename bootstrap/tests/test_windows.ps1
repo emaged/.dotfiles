@@ -70,5 +70,45 @@ Ensure-MiseTool -Tool 'node'
 Assert-True (-not ($script:calls -match ' use | install ')) 'Existing mise selection was replaced or upgraded'
 Assert-True ((Read-PackageList -Name 'pipx') -contains 'pynvim') 'Python provider missing from package list'
 
+$script:calls.Clear()
+$script:rustDefault = 'nightly'
+$script:stableInstalled = $false
+function rustup {
+    $command = $args -join ' '
+    $script:calls.Add($command)
+    $global:LASTEXITCODE = 0
+    switch ($command) {
+        'default' {
+            if ($script:rustDefault -eq 'broken') {
+                $global:LASTEXITCODE = 1
+                Write-Error 'unreadable settings'
+            } elseif (-not $script:rustDefault) {
+                $global:LASTEXITCODE = 1
+                Write-Error 'no default toolchain is configured'
+            } else { "$script:rustDefault (default)" }
+        }
+        'run stable cargo --version' {
+            if (-not $script:stableInstalled) { $global:LASTEXITCODE = 1 }
+        }
+        'toolchain install stable --profile default' { $script:stableInstalled = $true }
+        'default stable' { $script:rustDefault = 'stable' }
+        default { throw "Unexpected rustup command: $command" }
+    }
+}
+Ensure-StableRust
+Assert-True $script:stableInstalled 'Missing stable Rust was not installed with the default profile'
+Assert-True ($script:rustDefault -eq 'nightly') 'Existing Rust default was changed'
+$script:calls.Clear()
+$script:rustDefault = ''
+Ensure-StableRust
+Ensure-StableRust
+Assert-True ($script:rustDefault -eq 'stable') 'Missing Rust default was not set'
+Assert-True (@($script:calls -eq 'default stable').Count -eq 1) 'Rust default was set repeatedly'
+Assert-True (-not ($script:calls -match '^toolchain install')) 'Existing stable Rust was reinstalled'
+$script:rustDefault = 'broken'
+$rejected = $false
+try { Ensure-StableRust } catch { $rejected = $_.Exception.Message -match 'unreadable settings' }
+Assert-True $rejected 'Rust configuration error was ignored'
+
 if ($failures.Count -gt 0) { throw ($failures -join "`n") }
 Write-Host 'Windows parser, preview and mocked helper checks passed.'

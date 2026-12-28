@@ -89,11 +89,19 @@ apt_has_package() {
 }
 
 install_cargo_packages() {
-  local crate binary installed resolved
+  local crate binary installed resolved default_status needs_default=false
   local -a cargo_command=(cargo)
   if have rustup; then
+    # A directory override can mask a missing global default.
+    if ! default_status=$(rustup default 2>&1); then
+      [[ $default_status == *'no default toolchain'* ]] || die "$default_status"
+      needs_default=true
+    fi
     if ! rustup run stable cargo --version >/dev/null 2>&1; then
-      rustup toolchain install stable --profile minimal
+      rustup toolchain install stable --profile default
+    fi
+    if [[ $needs_default == true ]]; then
+      rustup default stable
     fi
     cargo_command=(rustup run stable cargo)
   fi

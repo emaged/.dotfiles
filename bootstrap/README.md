@@ -77,6 +77,7 @@ versions differ between distributions; these installers align tool availability.
 | Python CLI tools (8) | pipx | pipx | pipx | pipx with mise Python |
 | npm tools (13) | 10 npm globals, Omarchy CLI installer for Codex/Copilot, mise for Mermaid | npm | npm | npm |
 | OpenCode | mise | npm | npm | npm |
+| Rust on a fresh install | Arch `rustup` package | Official rustup installer | Official rustup installer | WinGet `Rustlang.Rustup` |
 | ast-grep, cargo-update, dust, selene, trashy | Cargo or an existing Arch package | Cargo | Cargo | Cargo |
 | Neovide | Cargo or existing Arch package | Cargo | Native Windows installation | Cargo |
 | Tree-sitter CLI | Existing Arch package or Cargo | Cargo | Cargo | Scoop |
@@ -124,8 +125,13 @@ The pipx set is `black`, `djlint`, `hererocks`, `ipython`, `poetry`, `pynvim`,
   user's home on Windows. The scripts do not solve permission problems by
   running npm as an administrator.
 - pipx uses exact package names from JSON inventory. Upgrade errors are
-  propagated. Rustup uses its stable toolchain without changing the default
-  toolchain; system Cargo is retained when rustup is absent.
+  propagated.
+- Linux keeps an existing standalone Cargo installation when rustup is absent.
+  With rustup, Cargo builds use stable even if another toolchain is the default.
+  All four installers set stable as the default only when none is configured.
+  When adding a missing stable toolchain, they use the default profile, which
+  includes rustfmt, Clippy and the offline book (`rustup doc --book`).
+  They leave existing toolchain components alone, including minimal installs.
 - Ubuntu/WSL expose `batcat` and `fdfind` as `bat` and `fd` when necessary,
   without replacing existing commands or links. Tools absent from the LTS
   archive, including lazygit, use explicit mise fallbacks. Tectonic has no

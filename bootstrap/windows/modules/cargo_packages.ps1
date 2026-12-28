@@ -7,11 +7,7 @@ $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Refresh-Path
 Assert-MsvcBuildTools
 if (-not (Test-Command rustup)) { throw 'Rustup is unavailable; run the dev-tools module first.' }
-& rustup run stable cargo --version *> $null
-if ($LASTEXITCODE -ne 0) {
-    & rustup toolchain install stable --profile minimal
-    Assert-NativeCommandSucceeded -Description 'Installing stable Rust' -ExitCode $LASTEXITCODE
-}
+Ensure-StableRust
 
 Write-Step 'Installing cargo packages...'
 
