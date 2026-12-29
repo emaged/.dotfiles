@@ -12,11 +12,19 @@ $RootDir = $PSScriptRoot
 $ModuleDir = Join-Path $RootDir 'modules'
 . (Join-Path $ModuleDir 'common.ps1')
 
-$defaultModules = @('prerequisites', 'shell', 'dev-tools', 'mise', 'uv', 'pipx', 'cargo_packages', 'node', 'julia', 'neovim', 'opencode', 'starship', 'yazi', 'firefox', 'brave', 'vlc', 'profile')
+$defaultModules = @('prerequisites', 'shell', 'rust', 'file-tools', 'dev-tools', 'mise', 'uv', 'pipx', 'cargo_packages', 'node', 'julia', 'neovim', 'opencode', 'starship', 'yazi', 'firefox', 'brave', 'vlc', 'profile')
 $dependencies = @{
-    'dev-tools' = @('prerequisites'); mise = @('prerequisites'); pipx = @('mise'); cargo_packages = @('dev-tools')
-    node = @('mise'); neovim = @('dev-tools', 'mise', 'node', 'pipx'); opencode = @('node')
-    yazi = @('dev-tools'); profile = @('mise', 'starship')
+    rust = @('prerequisites')
+    'file-tools' = @('prerequisites')
+    'dev-tools' = @('rust', 'file-tools')
+    mise = @('prerequisites')
+    pipx = @('mise')
+    cargo_packages = @('rust')
+    node = @('mise')
+    neovim = @('dev-tools', 'mise', 'node', 'pipx')
+    opencode = @('node')
+    yazi = @('file-tools')
+    profile = @('mise', 'starship')
 }
 if ($Help) {
     Write-Host 'Usage: .\windows\install.ps1 [-DryRun] [-Modules node,yazi] [-List]'

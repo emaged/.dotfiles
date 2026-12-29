@@ -131,7 +131,10 @@ The pipx set is `black`, `djlint`, `hererocks`, `ipython`, `poetry`, `pynvim`,
   All four installers set stable as the default only when none is configured.
   When adding a missing stable toolchain, they use the default profile, which
   includes rustfmt, Clippy and the offline book (`rustup doc --book`).
-  They leave existing toolchain components alone, including minimal installs.
+  On all four platforms, each run of `cargo_packages` with rustup ensures
+  `rust-analyzer`, `rust-src`, `rustfmt` and `clippy` are installed for stable,
+  including on minimal toolchains. A failed component install stops the module
+  before it installs Cargo packages.
 - Ubuntu/WSL expose `batcat` and `fdfind` as `bat` and `fd` when necessary,
   without replacing existing commands or links. Tools absent from the LTS
   archive, including lazygit, use explicit mise fallbacks. Tectonic has no

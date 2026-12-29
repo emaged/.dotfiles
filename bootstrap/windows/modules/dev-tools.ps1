@@ -3,11 +3,8 @@
 Write-Step 'Installing development tools...'
 
 $wingetPackages = @(
-    @{ Id = 'Rustlang.Rustup'; Name = 'Rustup' },
     @{ Id = 'Apache.Maven'; Name = 'Maven' },
-    @{ Id = 'ImageMagick.ImageMagick'; Name = 'ImageMagick' },
     @{ Id = 'GitLab.GLab'; Name = 'GitLab CLI' },
-    @{ Id = 'LLVM.LLVM'; Name = 'LLVM' },
     @{ Id = 'Microsoft.OpenJDK.25'; Name = 'Microsoft OpenJDK 25 (JDT LS runtime)' },
     @{ Id = 'Microsoft.OpenJDK.21'; Name = 'Microsoft OpenJDK 21' },
     @{ Id = 'Microsoft.OpenJDK.17'; Name = 'Microsoft OpenJDK 17' },
@@ -18,19 +15,13 @@ $wingetPackages = @(
     @{ Id = 'MongoDB.Shell'; Name = 'MongoDB Shell' },
     @{ Id = 'Postman.Postman'; Name = 'Postman' },
     @{ Id = 'RubyInstallerTeam.RubyWithDevKit.3.4'; Name = 'Ruby 3.4 with DevKit' },
-    @{ Id = 'Kitware.CMake'; Name = 'CMake' },
-    @{ Id = 'Ninja-build.Ninja'; Name = 'Ninja' },
     @{ Id = 'Clement.bottom'; Name = 'bottom' },
     @{ Id = 'sharkdp.bat'; Name = 'bat' },
     @{ Id = 'dandavison.delta'; Name = 'delta' },
     @{ Id = 'eza-community.eza'; Name = 'eza' },
-    @{ Id = 'sharkdp.fd'; Name = 'fd' },
     @{ Id = 'dundee.gdu'; Name = 'gdu' },
-    @{ Id = 'jqlang.jq'; Name = 'jq' },
     @{ Id = 'JesseDuffield.lazygit'; Name = 'lazygit' },
-    @{ Id = 'FiloSottile.mkcert'; Name = 'mkcert' },
-    @{ Id = 'BurntSushi.ripgrep.MSVC'; Name = 'ripgrep' },
-    @{ Id = 'ajeetdsouza.zoxide'; Name = 'zoxide' }
+    @{ Id = 'FiloSottile.mkcert'; Name = 'mkcert' }
 )
 
 foreach ($package in $wingetPackages) {
@@ -41,7 +32,6 @@ Ensure-Scoop
 Ensure-ScoopBucket -Name 'main'
 
 $scoopPackages = @(
-    'ghostscript',
     'luarocks',
     'meson',
     'tectonic',

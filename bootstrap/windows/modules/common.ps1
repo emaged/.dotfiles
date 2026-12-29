@@ -289,6 +289,8 @@ function Ensure-StableRust {
         & rustup default stable
         Assert-NativeCommandSucceeded -Description 'Selecting stable Rust' -ExitCode $LASTEXITCODE
     }
+    & rustup component add --toolchain stable rust-analyzer rust-src rustfmt clippy
+    Assert-NativeCommandSucceeded -Description 'Installing stable Rust components' -ExitCode $LASTEXITCODE
 }
 
 function Ensure-MiseTool {

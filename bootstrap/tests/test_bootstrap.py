@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 LINUX = ("omarchy", "ubuntu", "wsl")
+RUST_COMPONENTS = "rustup component add --toolchain stable rust-analyzer rust-src rustfmt clippy"
 
 
 class BootstrapTests(unittest.TestCase):
@@ -95,6 +96,16 @@ class BootstrapTests(unittest.TestCase):
             self.assertNotIn(name, result.stdout)
             self.assertFalse((ROOT / "wsl/modules" / f"{name}.sh").exists())
 
+    def test_linux_helpers_match(self):
+        for name in ("lib/common.sh", "lib/runner.sh", "ssh-setup.sh",
+                     "files/dotfiles-ssh-agent.service"):
+            expected = (ROOT / LINUX[0] / name).read_bytes()
+            for platform in LINUX[1:]:
+                with self.subTest(platform=platform, file=name):
+                    self.assertEqual(
+                        (ROOT / platform / name).read_bytes(), expected
+                    )
+
     def test_platforms_have_independent_aligned_manifests(self):
         inventories = {}
         for platform in (*LINUX, "windows"):
@@ -169,6 +180,7 @@ fi
         commands = self.commands().splitlines()
         self.assertEqual(commands.count("omarchy pkg add rustup"), 1)
         self.assertEqual(commands.count("rustup default stable"), 1)
+        self.assertEqual(commands.count(RUST_COMPONENTS), 2)
         self.assertEqual(commands.count("rustup run stable cargo install --list"), 2)
         self.assertEqual(commands.count("rustup toolchain install stable --profile default"), 1)
         self.assertNotIn("UNEXPECTED", self.commands())
@@ -186,7 +198,11 @@ esac
                 self.assert_success(self.helper(platform, "install_cargo_packages"))
                 self.assertIn("rustup toolchain install stable --profile default\n", self.commands())
                 self.assertNotIn("rustup default stable", self.commands())
-                self.assertIn("rustup run stable cargo install --list", self.commands())
+                commands = self.commands().splitlines()
+                self.assertLess(commands.index("rustup toolchain install stable --profile default"),
+                                commands.index(RUST_COMPONENTS))
+                self.assertLess(commands.index(RUST_COMPONENTS),
+                                commands.index("rustup run stable cargo install --list"))
 
     def test_rustup_selects_existing_stable_only_when_default_missing(self):
         self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
@@ -201,6 +217,19 @@ fi
                 self.assert_success(self.helper(platform, "install_cargo_packages"))
                 self.assertIn("rustup default stable\n", self.commands())
                 self.assertNotIn("toolchain install", self.commands())
+
+    def test_rustup_component_failure_stops_before_cargo_packages(self):
+        self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"
+if [[ $1 == component ]]; then exit 71; fi
+''')
+        for platform in LINUX:
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                result = self.helper(platform, "install_cargo_packages")
+                self.assertEqual(result.returncode, 71, result.stderr)
+                self.assertEqual(self.commands().splitlines(), [
+                    "rustup default", "rustup run stable cargo --version", RUST_COMPONENTS,
+                ])
 
     def test_rustup_configuration_error_stops_setup(self):
         self.stub("rustup", '''echo "rustup $*" >> "$TEST_LOG"

@@ -103,5 +103,5 @@ o.bind("SUPER + SHIFT + K", "Move window up", hl.dsp.window.move({ direction = "
 o.bind("SUPER + SHIFT + J", "Move window down", hl.dsp.window.move({ direction = "d" }))
 
 -- Brightness controls.
-o.bind("SUPER + F11", "Toggle brightness off", home .. "/.local/scripts/brightness-off")
-o.bind("SUPER + F12", "Toggle brightness max", home .. "/.local/scripts/brightness-max")
+o.bind("SUPER + F11", "Set brightness to 30%", home .. "/.local/scripts/brightness-off")
+o.bind("SUPER + F12", "Set brightness to 100%", home .. "/.local/scripts/brightness-max")

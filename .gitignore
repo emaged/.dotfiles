@@ -18,14 +18,16 @@ id_ed25519
 *.p12
 *.pfx
 
-# Codex runtime state
-# Ignore everything inside .codex
-codex/.codex/*
-.codex
+# Keep machine-local backups out of Git.
+*.bak
+*.bak.[0-9]*
 
-# But keep these two files
-!codex/.codex/AGENTS.md
-!codex/.codex/config.toml
+# Ignore Codex state except for the two files in the Stow package.
+.codex
+!/codex/.codex/
+/codex/.codex/*
+!/codex/.codex/AGENTS.md
+!/codex/.codex/config.toml
 
 # sway when on multiple pc's
 # sway/.config/sway/config

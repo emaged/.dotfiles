@@ -23,6 +23,16 @@ function mise { throw 'Preview called mise' }
 $preview = @(& (Join-Path $root 'windows/install.ps1') -DryRun -Modules @('Node.PS1', 'node') 6>&1)
 Assert-True (@($preview -cmatch '^  node$').Count -eq 1) 'Mixed-case node was not normalized'
 Assert-True (@($preview -match '^  node$').Count -eq 1) 'Mixed-case node ran more than once'
+$expectedPlans = @{
+    yazi = 'prerequisites,file-tools,yazi'
+    cargo_packages = 'prerequisites,rust,cargo_packages'
+    'dev-tools' = 'prerequisites,rust,file-tools,dev-tools'
+}
+foreach ($name in $expectedPlans.Keys) {
+    $preview = @(& (Join-Path $root 'windows/install.ps1') -DryRun -Modules $name 6>&1)
+    $order = ($preview -match '^  ' -replace '^  ', '') -join ','
+    Assert-True ($order -eq $expectedPlans[$name]) "Unexpected module order for ${name}: $order"
+}
 & (Join-Path $root 'windows/install.ps1') -Help
 $available = @(& (Join-Path $root 'windows/install.ps1') -List)
 Assert-True ($available -contains 'node') 'Module listing omitted node'
@@ -75,6 +85,7 @@ Assert-True ((Read-PackageList -Name 'pipx') -contains 'pynvim') 'Python provide
 $script:calls.Clear()
 $script:rustDefault = 'nightly'
 $script:stableInstalled = $false
+$script:componentExitCode = 0
 function rustup {
     $command = $args -join ' '
     $script:calls.Add($command)
@@ -94,12 +105,17 @@ function rustup {
         }
         'toolchain install stable --profile default' { $script:stableInstalled = $true }
         'default stable' { $script:rustDefault = 'stable' }
+        'component add --toolchain stable rust-analyzer rust-src rustfmt clippy' {
+            if (-not $script:stableInstalled) { throw 'Components requested before stable Rust was installed' }
+            $global:LASTEXITCODE = $script:componentExitCode
+        }
         default { throw "Unexpected rustup command: $command" }
     }
 }
 Ensure-StableRust
 Assert-True $script:stableInstalled 'Missing stable Rust was not installed with the default profile'
 Assert-True ($script:rustDefault -eq 'nightly') 'Existing Rust default was changed'
+Assert-True ($script:calls -contains 'component add --toolchain stable rust-analyzer rust-src rustfmt clippy') 'Missing stable Rust components'
 $script:calls.Clear()
 $script:rustDefault = ''
 Ensure-StableRust
@@ -107,6 +123,12 @@ Ensure-StableRust
 Assert-True ($script:rustDefault -eq 'stable') 'Missing Rust default was not set'
 Assert-True (@($script:calls -eq 'default stable').Count -eq 1) 'Rust default was set repeatedly'
 Assert-True (-not ($script:calls -match '^toolchain install')) 'Existing stable Rust was reinstalled'
+Assert-True (@($script:calls -match '^component add ').Count -eq 2) 'Stable components were skipped on rerun'
+$script:componentExitCode = 71
+$rejected = $false
+try { Ensure-StableRust } catch { $rejected = $_.Exception.Message -match 'exit code 71' }
+Assert-True $rejected 'Rust component installation failure was ignored'
+$script:componentExitCode = 0
 $script:rustDefault = 'broken'
 $rejected = $false
 try { Ensure-StableRust } catch { $rejected = $_.Exception.Message -match 'unreadable settings' }

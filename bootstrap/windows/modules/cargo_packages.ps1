@@ -2,7 +2,7 @@
 
 Refresh-Path
 Assert-MsvcBuildTools
-if (-not (Test-Command rustup)) { throw 'Rustup is unavailable; run the dev-tools module first.' }
+if (-not (Test-Command rustup)) { throw 'Rustup is unavailable. Run the rust module first.' }
 Ensure-StableRust
 
 Write-Step 'Installing cargo packages...'

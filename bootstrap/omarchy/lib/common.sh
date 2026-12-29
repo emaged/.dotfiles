@@ -103,6 +103,7 @@ install_cargo_packages() {
     if [[ $needs_default == true ]]; then
       rustup default stable
     fi
+    rustup component add --toolchain stable rust-analyzer rust-src rustfmt clippy
     cargo_command=(rustup run stable cargo)
   fi
   installed=$("${cargo_command[@]}" install --list)

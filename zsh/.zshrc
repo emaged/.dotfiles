@@ -9,42 +9,39 @@
 # Base PATH additions in ~/.profile
 typeset -U path PATH
 
-# >>> juliaup initialize >>>
-
-# !! Contents within this block are managed by juliaup !!
-
 path=(
-  "$HOME/.local/bin"
-  "$HOME/.local/scripts"
-  "$HOME/.cargo/bin"
-  "$HOME/.juliaup/bin"
-  "$HOME/.local/share/gem/ruby/3.4.0/bin"
-  "$HOME/go/bin"
-  "$HOME/.local/share/JetBrains/Toolbox/scripts"
-  $path
+    "$HOME/.local/bin"
+    "$HOME/.local/scripts"
+    "$HOME/.cargo/bin"
+    "$HOME/.juliaup/bin"
+    "$HOME/.local/share/gem/ruby/3.4.0/bin"
+    "$HOME/go/bin"
+    "$HOME/.local/share/JetBrains/Toolbox/scripts"
+    $path
 )
 export PATH
-
-# <<< juliaup initialize <<<
 
 # mise setup
 eval "$(mise activate zsh)"
 
 # Language & Tools
 # Preserve an explicit JDK; otherwise discover the runtime selected on PATH.
-if [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/java" ]]; then
-  () {
-    local java_home
-    java_home=$(command java -XshowSettings:properties -version 2>&1 |
-      sed -n 's/^[[:space:]]*java.home = //p')
-    # Java 8 reports its nested JRE rather than the enclosing JDK.
-    if [[ "${java_home:t}" == jre && -x "$java_home/../bin/javac" ]]; then
-      java_home="${java_home:h}"
-    fi
-    if [[ -n "$java_home" && -x "$java_home/bin/java" ]]; then
-      export JAVA_HOME="$java_home"
-    fi
-  }
+if (($+commands[java])) && [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/java" ]]; then
+    () {
+        local java_home=${commands[java]:A:h:h}
+        # Shims and wrappers may live outside the JDK.
+        if [[ ! -r "$java_home/release" || ! -x "$java_home/bin/java" ]]; then
+            java_home=$(command java -XshowSettings:properties -version 2>&1 |
+                sed -n 's/^[[:space:]]*java.home = //p')
+        fi
+        # Java 8 reports its nested JRE rather than the enclosing JDK.
+        if [[ "${java_home:t}" == jre && -x "$java_home/../bin/javac" ]]; then
+            java_home="${java_home:h}"
+        fi
+        if [[ -n "$java_home" && -x "$java_home/bin/java" ]]; then
+            export JAVA_HOME="$java_home"
+        fi
+    }
 fi
 typeset -T PKG_CONFIG_PATH pkg_config_path
 typeset -U pkg_config_path
@@ -57,7 +54,9 @@ export EDITOR="nvim"
 export VISUAL="nvim"
 
 # Omarchy shell environment.
-export BROWSER="${BROWSER:-omarchy-launch-browser}"
+if (($+commands[omarchy-launch-browser])); then
+    export BROWSER="${BROWSER:-omarchy-launch-browser}"
+fi
 export BAT_THEME=ansi
 export MANROFFOPT="-c"
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
@@ -82,11 +81,10 @@ export FZF_ALT_C_OPTS="--preview 'eza -T --level=1 --color=always {}'"
 # Read the active Omarchy colors on every fzf invocation.
 if [[ -r "$HOME/.config/fzf/theme.opts" ]]; then
     export FZF_DEFAULT_OPTS_FILE="$HOME/.config/fzf/theme.opts"
-else
+elif [[ -r ~/themes/fzf/catppuccin-fzf-mocha.sh ]]; then
     # Keep the existing theme on machines without this Omarchy integration.
     source ~/themes/fzf/catppuccin-fzf-mocha.sh
 fi
-
 
 # -------------------------------
 # 2. Zinit (plugin manager)
@@ -94,14 +92,14 @@ fi
 if [[ ! -f $HOME/.local/share/zinit/zinit.git/zinit.zsh ]]; then
     print -P "%F{33} %F{220}Installing %F{33}ZDHARMA-CONTINUUM%F{220} Initiative Plugin Manager (%F{33}zdharma-continuum/zinit%F{220})…%f"
     command mkdir -p "$HOME/.local/share/zinit" && command chmod g-rwX "$HOME/.local/share/zinit"
-    command git clone https://github.com/zdharma-continuum/zinit "$HOME/.local/share/zinit/zinit.git" && \
-        print -P "%F{33} %F{34}Installation successful.%f%b" || \
+    command git clone https://github.com/zdharma-continuum/zinit "$HOME/.local/share/zinit/zinit.git" &&
+        print -P "%F{33} %F{34}Installation successful.%f%b" ||
         print -P "%F{160} The clone has failed.%f%b"
 fi
 
 source "$HOME/.local/share/zinit/zinit.git/zinit.zsh"
 autoload -Uz _zinit
-(( ${+_comps} )) && _comps[zinit]=_zinit
+((${+_comps})) && _comps[zinit]=_zinit
 
 # Load a few important annexes, without Turbo
 # (this is currently required for annexes)
@@ -111,7 +109,6 @@ zinit light-mode for \
     zdharma-continuum/zinit-annex-patch-dl \
     zdharma-continuum/zinit-annex-rust
 ### End of Zinit's installer chunk
-
 
 # -------------------------------
 # 3 zsh-vi-mode Config
@@ -123,21 +120,15 @@ KEYTIMEOUT=1
 ZVM_VI_SURROUND_BINDKEY=s-prefix
 ZVM_SYSTEM_CLIPBOARD_ENABLED=true
 
-# Detect platform /  server
-if grep -qEi "(Microsoft|WSL)" /proc/version &> /dev/null; then
-    # WSL
+# Keep preferred providers when available. Let vi-mode detect the rest.
+if [[ -n $WSL_DISTRO_NAME || -n $WSL_INTEROP || $OSTYPE == (msys|cygwin|win32)* ]] &&
+    (($+commands[win32yank.exe])); then
     ZVM_CLIPBOARD_COPY_CMD='win32yank.exe -i --crlf'
     ZVM_CLIPBOARD_PASTE_CMD='win32yank.exe -o --lf'
-elif [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" || "$OSTYPE" == "win32" ]]; then
-    # Windows native
-    ZVM_CLIPBOARD_COPY_CMD='win32yank.exe -i --crlf'
-    ZVM_CLIPBOARD_PASTE_CMD='win32yank.exe -o --lf'
-elif [[ "$XDG_SESSION_TYPE" == "wayland" ]]; then
-    # Linux Wayland
+elif [[ -n $WAYLAND_DISPLAY ]] && (($+commands[wl-copy] && $+commands[wl-paste])); then
     ZVM_CLIPBOARD_COPY_CMD='wl-copy'
     ZVM_CLIPBOARD_PASTE_CMD='wl-paste -n'
-else
-    # Linux X11
+elif [[ -n $DISPLAY ]] && (($+commands[xclip])); then
     ZVM_CLIPBOARD_COPY_CMD='xclip -selection clipboard'
     ZVM_CLIPBOARD_PASTE_CMD='xclip -selection clipboard -o'
 fi
@@ -145,7 +136,6 @@ fi
 #load plugin, VI MODE plugin here
 zinit ice depth=1
 zinit light jeffreytse/zsh-vi-mode
-
 
 # -------------------------------
 # 4. Completion & FZF-Tab
@@ -183,24 +173,25 @@ zinit light zsh-users/zsh-completions
 # Local generated completions
 fpath+=~/.zfunc
 
-autoload -Uz compinit;  compinit -C
+autoload -Uz compinit
+compinit -C
 
 # Register the generated Codex completion independently of .zcompdump so it
 # works on both fresh and existing systems without forcing a cache rebuild.
 if [[ -r "$HOME/.zfunc/_codex" ]]; then
-  autoload -Uz _codex
-  compdef _codex codex
+    autoload -Uz _codex
+    compdef _codex codex
 fi
 
 # Register the bootstrap-generated Juliaup completion.
 if [[ -r "$HOME/.zfunc/_juliaup" ]]; then
-  autoload -Uz _juliaup
-  compdef _juliaup juliaup
+    autoload -Uz _juliaup
+    compdef _juliaup juliaup
 fi
 
 zinit cdreplay -q # recomended for performance?
 
-# source fzf.zsh
+# Let fzf-tab capture fzf's Tab widget before vi-mode initializes.
 source <(fzf --zsh)
 
 # Plugins
@@ -214,39 +205,38 @@ zinit light zsh-users/zsh-autosuggestions
 
 # Run after zsh-vi-mode has finished initializing
 function zvm_after_init() {
-  # 1) Re-run fzf keybindings so vi-mode can't break them
-  source <(fzf --zsh)
+    # 1) Re-run fzf keybindings so vi-mode can't break them
+    source <(fzf --zsh)
 
-  # 2) Make <Tab> use fzf-tab again in insert mode
-  if (( $+widgets[fzf-tab-complete] )); then
-    bindkey -M viins '^I' fzf-tab-complete
-  fi
+    # 2) Make <Tab> use fzf-tab again in insert mode
+    if (($+widgets[fzf-tab-complete])); then
+        bindkey -M viins '^I' fzf-tab-complete
+    fi
 
-  # 3) Re-bind autosuggestions widgets once after vi-mode + our keybinds
-  if (( $+functions[_zsh_autosuggest_bind_widgets] )); then
-    _zsh_autosuggest_bind_widgets
-  fi
+    # 3) Re-bind autosuggestions widgets once after vi-mode + our keybinds
+    if (($+functions[_zsh_autosuggest_bind_widgets])); then
+        _zsh_autosuggest_bind_widgets
+    fi
 
-  # 4) Your tmux sessionizer bindings (insert mode)
-  bindkey -s '\ef'  'tmux-sessionizer\n'
-  bindkey -M vicmd -s '\ef' 'i tmux-sessionizer\n'
-  # long running sessions
-  # bindkey -s '\el' 'tmux-sessionizer -s 0\n'
-  # bindkey -s '\eo' 'tmux-sessionizer -s 1\n'
-  # bindkey -s '\ep' 'tmux-sessionizer -s 2\n'
-  # bindkey -s '\er' 'tmux-sessionizer -s 3\n'
-  
-  # normal mode bindings 
-  bindkey -M vicmd -s '\el' 'i tmux-sessionizer -s 0\n'
-  bindkey -M vicmd -s '\eo' 'i tmux-sessionizer -s 1\n'
-  bindkey -M vicmd -s '\ep' 'i tmux-sessionizer -s 2\n'
-  bindkey -M vicmd -s '\er' 'i tmux-sessionizer -s 3\n'
+    # 4) Your tmux sessionizer bindings (insert mode)
+    bindkey -s '\ef' 'tmux-sessionizer\n'
+    bindkey -M vicmd -s '\ef' 'i tmux-sessionizer\n'
+    # long running sessions
+    # bindkey -s '\el' 'tmux-sessionizer -s 0\n'
+    # bindkey -s '\eo' 'tmux-sessionizer -s 1\n'
+    # bindkey -s '\ep' 'tmux-sessionizer -s 2\n'
+    # bindkey -s '\er' 'tmux-sessionizer -s 3\n'
 
-  # 5) History search binds in normal mode
-  bindkey -M vicmd 'K' history-search-backward
-  bindkey -M vicmd 'J' history-search-forward
+    # normal mode bindings
+    bindkey -M vicmd -s '\el' 'i tmux-sessionizer -s 0\n'
+    bindkey -M vicmd -s '\eo' 'i tmux-sessionizer -s 1\n'
+    bindkey -M vicmd -s '\ep' 'i tmux-sessionizer -s 2\n'
+    bindkey -M vicmd -s '\er' 'i tmux-sessionizer -s 3\n'
+
+    # 5) Queue history search with the lazy vi-mode bindings
+    zvm_bindkey vicmd 'K' history-search-backward
+    zvm_bindkey vicmd 'J' history-search-forward
 }
-
 
 # -------------------------------
 # 5. History Configuration
@@ -263,42 +253,40 @@ setopt hist_find_no_dups
 
 # Ubuntu/Debian (Oh My Zsh command-not-found)
 if [[ -f /etc/zsh_command_not_found ]]; then
-  zinit snippet OMZP::command-not-found
+    zinit snippet OMZP::command-not-found
 fi
 
 # Arch Linux (pkgfile)
 if [[ -f /usr/share/doc/pkgfile/command-not-found.zsh ]]; then
-  source /usr/share/doc/pkgfile/command-not-found.zsh
+    source /usr/share/doc/pkgfile/command-not-found.zsh
 fi
-
 
 # -------------------------------
 # 6. Aliases
 # -------------------------------
 
 # Omarchy functions + aliases (safe)
-[[ -f ~/.local/share/omarchy/default/bash/functions ]] && \
-  source ~/.local/share/omarchy/default/bash/functions
+[[ -f ~/.local/share/omarchy/default/bash/functions ]] &&
+    source ~/.local/share/omarchy/default/bash/functions
 
 # integrated into main aliases file
 # [[ -f ~/.local/share/omarchy/default/bash/aliases ]] && \
 #   source ~/.local/share/omarchy/default/bash/aliases
 
 # overrides last
-[[ -f ~/.config/aliases/aliases ]] && \
-  source ~/.config/aliases/aliases
+[[ -f ~/.config/aliases/aliases ]] &&
+    source ~/.config/aliases/aliases
 
 # yazi cd to directory
 function y() {
-	local tmp cwd
-	tmp="$(mktemp -t "yazi-cwd.XXXXXX")" || return
+    local tmp cwd
+    tmp="$(mktemp -t "yazi-cwd.XXXXXX")" || return
 
-	yazi "$@" --cwd-file="$tmp"
-	IFS= read -r -d '' cwd < "$tmp"
-	[ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && builtin cd -- "$cwd"
-	rm -f -- "$tmp" >/dev/null 2>&1
+    yazi "$@" --cwd-file="$tmp"
+    IFS= read -r -d '' cwd <"$tmp"
+    [ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && builtin cd -- "$cwd"
+    rm -f -- "$tmp" >/dev/null 2>&1
 }
-
 
 # -------------------------------
 # 7 Prompt
@@ -311,17 +299,17 @@ function y() {
 eval "$(zoxide init zsh --cmd cd)"
 
 # prevent funcnest
-if [[ "${widgets[zle-keymap-select]#user:}" == "starship_zle-keymap-select" || \
-      "${widgets[zle-keymap-select]#user:}" == "starship_zle-keymap-select-wrapped" ]]; then
-    zle -N zle-keymap-select "";
+if [[ "${widgets[zle-keymap-select]#user:}" == "starship_zle-keymap-select" ||
+    "${widgets[zle-keymap-select]#user:}" == "starship_zle-keymap-select-wrapped" ]]; then
+    zle -N zle-keymap-select ""
 fi
 # Keep Omarchy's active palette in a generated config; honor explicit overrides.
 if [[ -z "${STARSHIP_CONFIG:-}" ||
-      "${STARSHIP_CONFIG:-}" == "$HOME/.local/state/starship/starship.toml" ]]; then
+    "${STARSHIP_CONFIG:-}" == "$HOME/.local/state/starship/starship.toml" ]]; then
     unset STARSHIP_CONFIG
     if [[ -r "$HOME/.local/state/omarchy/current/theme.name" &&
-          -r "$HOME/.config/omarchy/hooks/theme-set.d/starship.sh" ]] &&
-       bash "$HOME/.config/omarchy/hooks/theme-set.d/starship.sh"; then
+        -r "$HOME/.config/omarchy/hooks/theme-set.d/starship.sh" ]] &&
+        bash "$HOME/.config/omarchy/hooks/theme-set.d/starship.sh"; then
         export STARSHIP_CONFIG="$HOME/.local/state/starship/starship.toml"
     fi
 fi
