@@ -108,6 +108,27 @@ function Assert-NativeCommandSucceeded {
     }
 }
 
+function Save-PowerShellCompletion {
+    param([string]$Name, [scriptblock]$Generate)
+
+    Write-Step "Generating $Name PowerShell completions..."
+    $completion = & $Generate
+    Assert-NativeCommandSucceeded -Description "Generating $Name completions" -ExitCode $LASTEXITCODE
+    if (-not $completion) { throw "No completions generated for $Name." }
+
+    $directory = Join-Path $HOME '.local\share\powershell\completions'
+    Ensure-Directory -Path $directory
+    $temporary = Join-Path $directory ([IO.Path]::GetRandomFileName())
+    try {
+        $completion | Set-Content -LiteralPath $temporary -Encoding utf8
+        Move-Item -LiteralPath $temporary -Destination (Join-Path $directory "$Name.ps1") -Force
+    } finally {
+        if (Test-Path -LiteralPath $temporary) {
+            Remove-Item -LiteralPath $temporary -Force
+        }
+    }
+}
+
 function Ensure-Winget {
     if (Test-Command winget) {
         return

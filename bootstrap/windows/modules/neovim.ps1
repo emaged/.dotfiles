@@ -1,11 +1,7 @@
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $ScriptDir 'common.ps1')
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 if (-not (Test-Command mise)) {
-    & (Join-Path $ScriptDir 'mise.ps1')
+    & (Join-Path $PSScriptRoot 'mise.ps1')
 }
 
 Write-Step 'Installing Neovim via mise...'

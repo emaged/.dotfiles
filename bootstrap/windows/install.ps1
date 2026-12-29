@@ -25,7 +25,7 @@ if ($Help) {
 }
 if ($List) { $defaultModules; return }
 if ($Modules.Count -eq 0) { $Modules = $defaultModules }
-$Modules = @($Modules | ForEach-Object { $_ -replace '\.ps1$', '' })
+$Modules = @($Modules | ForEach-Object { $_.ToLowerInvariant() -replace '\.ps1$', '' })
 foreach ($module in $Modules) {
     if ($defaultModules -notcontains $module) { throw "Unknown module: $module (use -List)" }
 }

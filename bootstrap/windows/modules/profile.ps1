@@ -1,11 +1,7 @@
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $ScriptDir 'common.ps1')
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 $RepoRoot = (Resolve-Path -LiteralPath (
-    Join-Path $ScriptDir '..\..\..'
+    Join-Path $PSScriptRoot '..\..\..'
 )).Path
 $repositoryProfile = Join-Path $RepoRoot `
     'windows\powershell\Microsoft.PowerShell_profile.ps1'

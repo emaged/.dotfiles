@@ -1,8 +1,4 @@
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
-
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $ScriptDir 'common.ps1')
+. (Join-Path $PSScriptRoot 'common.ps1')
 
 function Ensure-Mise {
     if (Test-Command mise) {

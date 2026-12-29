@@ -116,6 +116,28 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(inventories["wsl"]["cargo"], baseline - {"neovide"})
         self.assertEqual(inventories["windows"]["cargo"], baseline - {"tree-sitter-cli"})
 
+    def test_omarchy_firefox_sets_default_only_in_desktop_session(self):
+        self.stub("omarchy", 'echo "$*" >> "$TEST_LOG"\n')
+        for command in ("xdg-settings", "xdg-mime"):
+            self.stub(command, "exit 97\n")
+        self.env["BROWSER"] = "omarchy-launch-browser"
+        script = ROOT / "omarchy/modules/firefox.sh"
+        self.assert_success(self.run_bash(script))
+        self.assertEqual(self.commands().splitlines(), ["pkg add firefox firefox-developer-edition geoclue"])
+        self.env["WAYLAND_DISPLAY"] = "wayland-0"
+        self.assert_success(self.run_bash(script))
+        self.assertEqual(self.commands().splitlines().count("default browser firefox"), 1)
+
+    def test_omarchy_skips_pacman_owned_cargo_executables(self):
+        self.stub("rustup", 'echo "$*" >> "$TEST_LOG"\n')
+        self.stub("pacman", '[[ $1 == -Qo && ( $2 == */tree-sitter || $2 == */trash ) ]]\n')
+        for binary in ("tree-sitter", "trash"):
+            self.stub(binary, "exit 97\n")
+        self.assert_success(self.helper("omarchy", "install_cargo_packages"))
+        self.assertNotIn("install tree-sitter-cli ", self.commands())
+        self.assertNotIn("install trashy ", self.commands())
+        self.assertIn("install ast-grep --locked", self.commands())
+
     def test_omarchy_installs_arch_rustup_and_sets_stable_once(self):
         # Hide any host Rust binaries until the mock package install exposes them.
         self.env["PATH"] = str(self.bin)
@@ -277,9 +299,42 @@ exit 22
                 self.assert_success(self.run_bash(ROOT / platform / "modules/dev-tools.sh"))
                 installs = [line.split() for line in self.commands().splitlines()
                             if line.startswith("apt-get install ")]
-                self.assertTrue(any("openjdk-25-jdk" in args for args in installs))
+                self.assertEqual(len(installs), 1)
+                self.assertIn("openjdk-25-jdk", installs[0])
+                self.assertIn("openjdk-17-source", installs[0])
+                self.assertIn("git-delta", installs[0])
+                self.assertEqual("openjfx" in installs[0], platform == "ubuntu")
+
+    def test_development_tools_keep_mise_fallbacks_and_skip_missing_java(self):
+        self.stub("sudo", 'echo "$*" >> "$TEST_LOG"\n')
+        self.stub("apt-cache", '''case "$2" in
+  git-delta|tectonic|lazygit|openjdk-8-source) echo "Candidate: (none)" ;;
+  *) echo "Candidate: 1.0" ;;
+esac
+''')
+        self.stub("mise", '''case "$3" in
+  ls) echo '[]' ;;
+  use) echo "$5" >> "$TEST_LOG" ;;
+  where) echo "$HOME/tools/$4" ;;
+esac
+''')
+        for command in ("bat", "fd"):
+            self.stub(command, "exit 0\n")
+        for platform in ("ubuntu", "wsl"):
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                result = self.run_bash(ROOT / platform / "modules/dev-tools.sh")
+                self.assert_success(result)
+                install = self.commands().splitlines()[0].split()
+                self.assertIn("eza", install)
+                for package in ("git-delta", "tectonic", "lazygit", "openjdk-8-source"):
+                    self.assertNotIn(package, install)
+                self.assertIn("openjdk-8-source", result.stdout)
+                for tool in ("delta", "github:tectonic-typesetting/tectonic", "lazygit"):
+                    self.assertIn(f"{tool}@latest", self.commands().splitlines())
 
     def test_missing_required_java_stops_development_tools(self):
+        self.stub("apt-cache", "echo 'Candidate: (none)'\n")
         self.stub("sudo", '''printf '%s\\n' "$*" >> "$TEST_LOG"
 for argument in "$@"; do
   if [[ $argument == openjdk-25-jdk ]]; then exit 100; fi
@@ -289,7 +344,8 @@ done
             with self.subTest(platform=platform):
                 result = self.run_bash(ROOT / platform / "modules/dev-tools.sh")
                 self.assertEqual(result.returncode, 100, result.stdout + result.stderr)
-                self.assertNotIn("Development tools installed.", result.stdout)
+                self.assertNotIn("UNEXPECTED", self.commands())
+                self.assertNotIn("apt-file update", self.commands())
 
     def test_system_npm_prefix_is_rejected(self):
         self.stub("npm", "echo /usr/local\n")
@@ -306,6 +362,29 @@ done
         self.assertEqual(result.returncode, 7)
         self.assertEqual(completion.read_text(), "existing completion\n")
         self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def test_node_batches_only_missing_globals(self):
+        self.stub("mise", '''case "$3" in
+  ls) echo '[{"version":"24"}]' ;;
+  where) echo "$HOME/node" ;;
+esac
+''')
+        self.stub("npm", '''case "$1" in
+  prefix) echo "$HOME" ;;
+  list) [[ ${ALL_INSTALLED:-} || ( $4 != prettier && $4 != eslint ) ]] ;;
+  install) echo "$*" >> "$TEST_LOG" ;;
+esac
+''')
+        self.stub("codex", "echo completion\n")
+        for platform in ("ubuntu", "wsl"):
+            with self.subTest(platform=platform):
+                script = ROOT / platform / "modules/node.sh"
+                self.log.write_text("")
+                self.env["ALL_INSTALLED"] = ""
+                self.assert_success(self.run_bash(script))
+                self.env["ALL_INSTALLED"] = "yes"
+                self.assert_success(self.run_bash(script))
+                self.assertEqual(self.commands().splitlines(), ["install -g -- eslint prettier"])
 
     def test_omarchy_routes_node_tools_to_their_owners(self):
         node_bin = self.home / "mise-tool/bin"
@@ -354,6 +433,19 @@ source "$entry" "$@"
         self.assertEqual(result.returncode, 2)
         self.assertIn("Use wsl/install.sh", result.stderr)
         self.assertEqual(self.commands(), "")
+
+    def test_wsl_dropbox_requires_directory_and_preserves_existing_links(self):
+        script = ROOT / "wsl/dropbox.sh"
+        link = self.home / "Dropbox"
+        target = self.directory / "Shared Files"
+        target.mkdir()
+        self.assertNotEqual(self.run_bash(script, script).returncode, 0)
+        self.assertFalse(link.is_symlink())
+        self.assert_success(self.run_bash(script, target.name))
+        self.assertEqual(link.readlink(), target.resolve())
+        self.assert_success(self.run_bash(script, str(target) + "/"))
+        self.assertNotEqual(self.run_bash(script, self.scratch).returncode, 0)
+        self.assertTrue(link.samefile(target))
 
     def test_mongodb_does_not_add_a_different_ubuntu_suite(self):
         driver = '''source() {

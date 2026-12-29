@@ -20,7 +20,9 @@ foreach ($file in Get-ChildItem (Join-Path $root 'windows') -Filter '*.ps1' -Rec
 function winget { throw 'Preview called winget' }
 function scoop { throw 'Preview called scoop' }
 function mise { throw 'Preview called mise' }
-& (Join-Path $root 'windows/install.ps1') -DryRun -Modules node
+$preview = @(& (Join-Path $root 'windows/install.ps1') -DryRun -Modules @('Node.PS1', 'node') 6>&1)
+Assert-True (@($preview -cmatch '^  node$').Count -eq 1) 'Mixed-case node was not normalized'
+Assert-True (@($preview -match '^  node$').Count -eq 1) 'Mixed-case node ran more than once'
 & (Join-Path $root 'windows/install.ps1') -Help
 $available = @(& (Join-Path $root 'windows/install.ps1') -List)
 Assert-True ($available -contains 'node') 'Module listing omitted node'

@@ -111,6 +111,8 @@ install_cargo_packages() {
     case "$crate" in
       cargo-update) binary=cargo-install-update ;;
       du-dust) binary=dust ;;
+      trashy) binary=trash ;;
+      tree-sitter-cli) binary=tree-sitter ;;
       *) binary=$crate ;;
     esac
     if grep -q "^${crate} v" <<<"$installed"; then

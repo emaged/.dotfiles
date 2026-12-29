@@ -1,9 +1,3 @@
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $ScriptDir 'common.ps1')
-
-Write-Step 'Installing starship...'
 Install-WingetPackage -Id 'Starship.Starship' -Name 'starship'
-Write-Info 'starship installation complete.'

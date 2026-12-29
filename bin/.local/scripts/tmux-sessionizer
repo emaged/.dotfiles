@@ -69,25 +69,27 @@ while [[ "$#" -gt 0 ]]; do
         echo "Usage: tmux-sessionizer [OPTIONS] [SEARCH_PATH]"
         echo "Options:"
         echo "  -h, --help             Display this help message"
-        echo "  -s, --session <name>   session command index."
+        echo "  -s, --session <index>  session command index."
         echo "  --vsplit               Create vertical split (horizontal layout) for session command"
         echo "  --hsplit               Create horizontal split (vertical layout) for session command"
         exit 0
         ;;
     -s | --session)
-        session_idx="$2"
-        if [[ -z $session_idx ]]; then
-            echo "Session index cannot be empty"
+        # Validate before Bash evaluates the subscript as arithmetic.
+        if [[ ! ${2:-} =~ ^0*([0-9]+)$ ]]; then
+            echo "Session index must be a non-negative integer." >&2
             exit 1
         fi
+        session_idx=${BASH_REMATCH[1]}
 
         if [[ -z $TS_SESSION_COMMANDS ]]; then
             echo "TS_SESSION_COMMANDS is not set.  Must have a command set to run when switching to a session"
             exit 1
         fi
 
-        if [[ -z "$session_idx" || "$session_idx" -lt 0 || "$session_idx" -ge "${#TS_SESSION_COMMANDS[@]}" ]]; then
-            echo "Error: Invalid index. Please provide an index between 0 and $((${#TS_SESSION_COMMANDS[@]} - 1))."
+        max_index=$((${#TS_SESSION_COMMANDS[@]} - 1))
+        if [[ ${#session_idx} -gt ${#max_index} || $session_idx -gt $max_index ]]; then
+            echo "Error: Invalid index. Please provide an index between 0 and $max_index." >&2
             exit 1
         fi
 

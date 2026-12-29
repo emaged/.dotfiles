@@ -8,19 +8,19 @@ if [[ -z $target ]]; then
 fi
 link="$HOME/Dropbox"
 
-if [[ ! -e "$target" ]]; then
-  echo "Target does not exist: $target" >&2
+if [[ ! -d "$target" ]]; then
+  echo "Expected an existing Dropbox directory: $target" >&2
   exit 1
 fi
+target=$(realpath -e -- "$target")
 
 if [[ -L "$link" ]]; then
-  current_target="$(readlink "$link")"
-  if [[ "$current_target" == "$target" ]]; then
+  if [[ "$link" -ef "$target" ]]; then
     echo "Dropbox symlink already correct: $link -> $target"
     exit 0
   fi
 
-  echo "Refusing to replace existing symlink: $link -> $current_target" >&2
+  echo "Refusing to replace existing symlink: $link -> $(readlink "$link")" >&2
   exit 1
 fi
 
@@ -29,5 +29,5 @@ if [[ -e "$link" ]]; then
   exit 1
 fi
 
-ln -s "$target" "$link"
+ln -sT -- "$target" "$link"
 echo "Created symlink: $link -> $target"
