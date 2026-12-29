@@ -9,16 +9,25 @@
 # Base PATH additions in ~/.profile
 typeset -U path PATH
 
+# Non-login terminals may start without the gem path from ~/.profile.
+if [[ -z $RUBY_USER_BIN ]] && (( $+commands[ruby] )); then
+    RUBY_USER_BIN=$(ruby -rrubygems -e 'print Gem.user_dir, "/bin"' 2>/dev/null) && export RUBY_USER_BIN
+fi
+
 path=(
     "$HOME/.local/bin"
     "$HOME/.local/scripts"
     "$HOME/.cargo/bin"
     "$HOME/.juliaup/bin"
-    "$HOME/.local/share/gem/ruby/3.4.0/bin"
+    ${RUBY_USER_BIN:+"$RUBY_USER_BIN"}
     "$HOME/go/bin"
     "$HOME/.local/share/JetBrains/Toolbox/scripts"
     $path
 )
+# Arch's rustup package puts the rust-analyzer proxy outside /usr/bin.
+if [[ -d /usr/lib/rustup/bin ]]; then
+    path+=(/usr/lib/rustup/bin)
+fi
 export PATH
 
 # mise setup

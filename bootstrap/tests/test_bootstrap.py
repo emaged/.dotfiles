@@ -106,6 +106,16 @@ class BootstrapTests(unittest.TestCase):
                         (ROOT / platform / name).read_bytes(), expected
                     )
 
+    def test_linux_prerequisites_install_stow(self):
+        self.stub("yay", "exit 0\n")
+        for command in ("omarchy", "sudo"):
+            self.stub(command, 'echo "$*" >> "$TEST_LOG"\n')
+        for platform in LINUX:
+            with self.subTest(platform=platform):
+                self.log.write_text("")
+                self.assert_success(self.run_bash(ROOT / platform / "modules/prerequisites.sh"))
+                self.assertIn("stow", self.commands().split())
+
     def test_platforms_have_independent_aligned_manifests(self):
         inventories = {}
         for platform in (*LINUX, "windows"):
@@ -309,6 +319,32 @@ exit 22
         self.stub("test-installer", "exit 41\n")
         result = self.helper("ubuntu", "run_installer https://example.invalid test-installer")
         self.assertEqual(result.returncode, 41, result.stderr)
+        self.assertEqual(list(self.scratch.iterdir()), [])
+
+    def test_brave_stages_both_downloads_before_installing(self):
+        script = ROOT / "ubuntu/modules/brave.sh"
+        self.stub("sudo", 'echo "$*" >> "$TEST_LOG"\n')
+        self.stub("curl", '''[[ ${@: -2:1} == -o && ${!#} == "$TMPDIR"/* ]] || exit 98
+echo data > "${!#}"
+if [[ ${!#} == */sources ]]; then
+    case "$DOWNLOAD" in
+        interrupted) exit 18 ;;
+        empty) : > "${!#}" ;;
+    esac
+fi
+''')
+        for status in ("interrupted", "empty"):
+            with self.subTest(status=status):
+                self.env["DOWNLOAD"] = status
+                self.assertNotEqual(self.run_bash(script).returncode, 0)
+                self.assertEqual(self.commands(), "")
+                self.assertEqual(list(self.scratch.iterdir()), [])
+        self.env["DOWNLOAD"] = "ok"
+        self.assert_success(self.run_bash(script))
+        commands = self.commands().splitlines()
+        self.assertTrue(commands[0].endswith("/brave-browser-archive-keyring.gpg"))
+        self.assertTrue(commands[1].endswith("/brave-browser-release.sources"))
+        self.assertEqual(commands[2:], ["apt-get update", "apt-get install -y brave-browser"])
         self.assertEqual(list(self.scratch.iterdir()), [])
 
     def test_apt_without_candidate_is_unavailable(self):

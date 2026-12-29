@@ -2,7 +2,12 @@
 # 1. PATH & Environment
 # -------------------------------
 # Base PATH additions
-export PATH="$HOME/.local/share/gem/ruby/3.4.0/bin:$PATH"
+if command -v ruby >/dev/null 2>&1 &&
+    RUBY_USER_BIN=$(ruby -rrubygems -e 'print Gem.user_dir, "/bin"' 2>/dev/null) &&
+    [ -n "$RUBY_USER_BIN" ]; then
+    export RUBY_USER_BIN
+    export PATH="$RUBY_USER_BIN:$PATH"
+fi
 export PATH="$PATH:$HOME/go/bin"
 export PATH="$HOME/.local/scripts:$PATH"
 export PATH="$HOME/.local/bin:$PATH"

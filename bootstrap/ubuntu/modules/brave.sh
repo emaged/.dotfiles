@@ -3,24 +3,22 @@ set -euo pipefail
 
 echo "==> Installing Brave..."
 
-sudo apt-get install -y curl
-
 KEYRING="/usr/share/keyrings/brave-browser-archive-keyring.gpg"
 SOURCE_FILE="/etc/apt/sources.list.d/brave-browser-release.sources"
+base_url="https://brave-browser-apt-release.s3.brave.com"
+workdir=$(mktemp -d)
+trap 'rm -f -- "$workdir/keyring" "$workdir/sources"; rmdir -- "$workdir"' EXIT
 
-if [[ ! -f "$KEYRING" ]]; then
-  sudo curl -fsSLo "$KEYRING" \
-    https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
-else
-  echo "Brave keyring already present."
+# Finish both downloads before touching the active APT configuration.
+curl -fsSL --retry 3 "$base_url/brave-browser-archive-keyring.gpg" -o "$workdir/keyring"
+curl -fsSL --retry 3 "$base_url/brave-browser.sources" -o "$workdir/sources"
+if [[ ! -s "$workdir/keyring" || ! -s "$workdir/sources" ]]; then
+  echo 'Brave returned an empty keyring or source file.' >&2
+  exit 1
 fi
 
-if [[ ! -f "$SOURCE_FILE" ]]; then
-  sudo curl -fsSLo "$SOURCE_FILE" \
-    https://brave-browser-apt-release.s3.brave.com/brave-browser.sources
-else
-  echo "Brave apt source already present."
-fi
+sudo install -C -m 0644 "$workdir/keyring" "$KEYRING"
+sudo install -C -m 0644 "$workdir/sources" "$SOURCE_FILE"
 
 sudo apt-get update
 sudo apt-get install -y brave-browser

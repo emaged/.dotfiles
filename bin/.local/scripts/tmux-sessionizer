@@ -13,17 +13,8 @@ PANE_CACHE_FILE="$PANE_CACHE_DIR/panes.cache"
 # TS_EXTRA_SEARCH_PATHS=(~/ghq:3 ~/Git:3 ~/.config:2)
 # # if set this override the TS_MAX_DEPTH (1)
 # TS_MAX_DEPTH=2
-# This is not meant to override .tmux-sessionizer.  At first i thought this
-# would be a good command, but i don't think its ackshually what i want.
-#
-# Instead, its a list of commands to run on windows who's index is way outside
-# of the first 10 windows.  This allows you to create as many windows in your
-# session as you would like without having your workflow interrupted by these
-# programatic windows
-#
-# how to use:
-# tmux-sessionizer -w 0 will execute the first command in window -t 69.
-# TS_SESSION_COMMANDS=(<cmd1> <cmd2>)
+# tmux-sessionizer -s 0 starts or selects the first command in this session.
+# TS_SESSION_COMMANDS=("python manage.py runserver" "npm run dev")
 #
 # TS_LOG=file # will write logs to ~/.local/share/tmux-sessionizer/tmux-sessionizer.logs
 # TS_LOG_FILE=<file> # will write logs to <file> Defaults to ~/.local/share/tmux-sessionizer/tmux-sessionizer.logs
@@ -250,18 +241,22 @@ handle_session_cmd() {
 }
 
 handle_window_session_cmd() {
-    local current_session="$1"
-    start_index=$((6 + $session_idx))
-    target="$current_session:$start_index"
+    local session="=$1" preferred=$((6 + session_idx))
+    local windows id index slot
+    # Window IDs and the command tag survive renumbering and manual renames.
+    windows=$(tmux list-windows -t "$session" -F '#{window_id} #{window_index} #{@sessionizer-command}') || return $?
+    while read -r id index slot; do
+        if [[ $slot == "$session_idx" ]]; then
+            tmux select-window -t "$session:$id"
+            return $?
+        fi
+        # An empty index lets tmux choose an available slot.
+        [[ $index == "$preferred" ]] && preferred=""
+    done <<< "$windows"
 
-    log "target: $target command $session_cmd has-session=$(tmux has-session -t="$target" 2> /dev/null)"
-    if tmux has-session -t="$target" 2> /dev/null; then
-        switch_to "$target"
-    else
-        log "executing session command: tmux neww -dt $target $session_cmd"
-        tmux neww -dt "$target" "$session_cmd" || return $?
-        tmux select-window -t "$target"
-    fi
+    id=$(tmux new-window -dP -F '#{window_id}' -t "$session:$preferred" "$session_cmd") || return $?
+    tmux set-window-option -t "$session:$id" @sessionizer-command "$session_idx" || return $?
+    tmux select-window -t "$session:$id"
 }
 
 handle_split_session_cmd() {
@@ -321,17 +316,48 @@ if [[ -z $selected ]]; then
 fi
 
 if [[ "$selected" =~ ^\[TMUX\]\ (.+)$ ]]; then
-    selected="${BASH_REMATCH[1]}"
+    switch_to "=${BASH_REMATCH[1]}"
+    exit $?
 fi
 
-selected_name=$(basename "$selected" | tr . _)
-
-if ! tmux has-session -t "=$selected_name" 2>/dev/null; then
-    tmux new-session -ds "$selected_name" -c "$selected" || exit $?
-    if [[ -f "$HOME/.tmux-sessionizer" ]]; then
-        log "sourcing(global) $HOME/.tmux-sessionizer"
-        tmux send-keys -t "=$selected_name:" 'source "$HOME/.tmux-sessionizer"' C-m
-    fi
+if [[ ! -d $selected ]]; then
+    switch_to "=$selected"
+    exit $?
 fi
 
-switch_to "$selected_name"
+selected=$(realpath -e -- "$selected") || exit $?
+# Look up the directory first, even if its original short name is free again.
+existing_session() {
+    local id dir
+    while IFS='|' read -r id dir; do
+        if [[ $dir -ef $selected ]]; then
+            echo "$id"
+            return 0
+        fi
+    done < <(tmux list-sessions -F '#{session_id}|#{session_path}' 2>/dev/null)
+    return 1
+}
+
+if id=$(existing_session); then
+    switch_to "$id"
+    exit $?
+fi
+
+selected_name=$(basename -- "$selected" | tr '.:' '_')
+if tmux has-session -t "=$selected_name" 2>/dev/null; then
+    qualified="$(basename -- "$(dirname -- "$selected")" | tr '.:' '_')-$selected_name"
+    selected_name=$qualified
+    suffix=2
+    while tmux has-session -t "=$selected_name" 2>/dev/null; do
+        selected_name="$qualified-$suffix"
+        ((suffix++))
+    done
+fi
+
+tmux new-session -ds "$selected_name" -c "$selected" || exit $?
+if [[ -f "$HOME/.tmux-sessionizer" ]]; then
+    log "sourcing(global) $HOME/.tmux-sessionizer"
+    tmux send-keys -t "=$selected_name:" 'source "$HOME/.tmux-sessionizer"' C-m
+fi
+
+switch_to "=$selected_name"

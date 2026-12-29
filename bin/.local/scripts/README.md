@@ -1,78 +1,48 @@
-## tmux sessionizer
-its a script that does everything awesome at all times
+# tmux-sessionizer
 
-## Requirements
-fzf and tmux
+Run `tmux-sessionizer` to pick a project directory or an existing tmux session
+with fzf. You can also pass a directory or an exact session name.
 
-## Usage
-```bash
-tmux-sessionizer [<partial name of session>]
+```sh
+tmux-sessionizer ~/Dropbox/projects/my-app
+tmux-sessionizer -s 0
+tmux-sessionizer -s 1 --vsplit
 ```
 
-if you execute tmux-sessionizer without any parameters it will FZF set of default directories or ones specified in config file.
+The picker reuses the session whose starting directory matches the project.
+New sessions use the directory name, adding the parent and then a number if
+needed. For example, two projects named `api` can open as `api` and `work-api`.
 
-## Session Commands
-Session commands are for you to write / navigate without using tmux navigation commands.
-They are meant to be used with zsh/vim/tmux remaps.
+## Commands and shortcuts
 
-The basic idea is that you want long running commands on a per session basis.
-You can start them by calling tmux-sessionizer with the -s option.  This will
-start the long running session starting at window 69.  This means if you open 6
-windows, it wont interfere with your way of using tmux.
-
-### Example
-tmux-sessionizer config file
-```bash
-# file: ~/.config/tmux-sessionizer/tmux-sessionizer.conf
-TS_SESSION_COMMANDS=(opencode .)
-```
-
-There is one command which means you can call `tmux-sessionizer -s 0` only (`-s 1` is out of bounds)
-This will effectively call the following command:
-```bash
-tmux neww -t $SESSION_NAME:69 opencode .
-```
-
-### How i use it
-Here are my vim remaps for tmux-sessionizer.  C-f will do the standard
-sessionizer experience but Alt+h will mimic my harpoon navigation.  C-h is
-first file harpoon.  M-h is first sessionizer command.
-
-**vim**
-```lua
-vim.keymap.set("n", "<C-f>", "<cmd>silent !tmux neww tmux-sessionizer<CR>")
-vim.keymap.set("n", "<M-h>", "<cmd>silent !tmux neww tmux-sessionizer -s 0<CR>")
-vim.keymap.set("n", "<M-t>", "<cmd>silent !tmux neww tmux-sessionizer -s 1<CR>")
-vim.keymap.set("n", "<M-n>", "<cmd>silent !tmux neww tmux-sessionizer -s 2<CR>")
-vim.keymap.set("n", "<M-s>", "<cmd>silent !tmux neww tmux-sessionizer -s 3<CR>")
-```
-
-**zsh**
-```bash
-bindkey -s ^f "tmux-sessionizer\n"
-bindkey -s '\eh' "tmux-sessionizer -s 0\n"
-bindkey -s '\et' "tmux-sessionizer -s 1\n"
-bindkey -s '\en' "tmux-sessionizer -s 2\n"
-bindkey -s '\es' "tmux-sessionizer -s 3\n"
-```
-
-**tmux**
-```bash
-bind-key -r f run-shell "tmux neww ~/.local/bin/tmux-sessionizer"
-bind-key -r M-h run-shell "tmux neww tmux-sessionizer -s 0"
-bind-key -r M-t run-shell "tmux neww tmux-sessionizer -s 1"
-bind-key -r M-n run-shell "tmux neww tmux-sessionizer -s 2"
-bind-key -r M-s run-shell "tmux neww tmux-sessionizer -s 3"
-```
-
-## Enable Logs
-This is for debugging purposes.
+Configure search paths and commands in
+`${XDG_CONFIG_HOME:-$HOME/.config}/tmux-sessionizer/tmux-sessionizer.conf`.
+Each array entry is one command, numbered from zero.
 
 ```bash
-# file: ~/.config/tmux-sessionizer/tmux-sessionizer.conf
-TS_LOG=file | echo # echo will echo to stdout, file will write to TS_LOG_FILE
-TS_LOG_FILE=<file> # will write logs to <file> Defaults to ~/.local/share/tmux-sessionizer/tmux-sessionizer.logs
+TS_SESSION_COMMANDS=("python manage.py runserver" "npm run dev")
+TS_LOG=file  # Use echo for terminal output or leave unset to disable logging.
 ```
+
+In Zsh, press **Alt-F** in insert or normal mode to open the picker.
+In tmux, press **Ctrl-Space**, then **Alt-F**. These Zsh normal-mode shortcuts
+use the [checked-in configuration](../../../tmux-sessionizer/.config/tmux-sessionizer/tmux-sessionizer.conf).
+
+| Shortcut | Command index | Action |
+| --- | --- | --- |
+| Alt-L | 0 | Run the Django development server |
+| Alt-O | 1 | Run http-server |
+| Alt-P | 2 | Run BrowserSync |
+| Alt-R | 3 | Run `npm run dev` |
+
+`-s` starts a command in the current session or selects its existing window.
+The first choice is window 6 plus the command index. If that slot is occupied,
+tmux picks a free one. Renaming or renumbering a window keeps its command
+association. Closing it lets the next invocation start the command again.
+
+Use `--vsplit` for side-by-side panes or `--hsplit` for stacked panes.
+Only the global configuration and optional `~/.tmux-sessionizer` startup
+hook are loaded. The hook runs when a project session is created.
 
 # Development environment updates
 
