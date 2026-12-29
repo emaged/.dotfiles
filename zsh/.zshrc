@@ -333,3 +333,8 @@ zinit light zsh-users/zsh-syntax-highlighting
 if [ -r "$HOME/.local/bin/env" ]; then
     . "$HOME/.local/bin/env"
 fi
+
+# Machine-specific overrides and completions.
+if [[ -r "$HOME/.zshrc.local" ]]; then
+    source "$HOME/.zshrc.local"
+fi
