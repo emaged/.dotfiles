@@ -33,9 +33,9 @@ From a checkout at `~/.dotfiles`, first link the shell and Starship packages:
 stow --dir="$HOME/.dotfiles" --target="$HOME" starship zsh
 ```
 
-Stow just the theme hooks using their directory as a package. This avoids
-unrelated legacy configuration and sample files elsewhere in the Omarchy
-package. The resulting links are the same as a full `stow omarchy` would make.
+Stow just the theme hooks using their directory as a package. This leaves
+the Hyprpm update hook and battery warning script untouched. The resulting
+theme hook links are the same as a full `stow omarchy` would make.
 
 ```sh
 mkdir -p "$HOME/.config/omarchy/hooks/theme-set.d"

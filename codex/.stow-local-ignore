@@ -1,0 +1,2 @@
+# Only the two tracked configuration files belong in the live Codex directory.
+^/\.codex/(?!(?:AGENTS\.md|config\.toml)$).*
